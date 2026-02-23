@@ -150,7 +150,7 @@ EXCLUDED (large files that aren't needed):
 ### Error: "Please tell me who you are"
 **Solution**: Git user not configured
 ```bash
-git config user.name "Abhishek K"
+git config user.name "abhishekk-y"
 git config user.email "abhishek@example.com"
 git push -u origin main
 ```

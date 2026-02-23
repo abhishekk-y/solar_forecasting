@@ -425,7 +425,7 @@ This project is licensed under the **MIT License** - see [LICENSE](LICENSE) file
 
 ## 📧 Contact
 
-- **Author**: Abhishek K
+- **Author**: [@abhishekk-y](https://github.com/abhishekk-y)
 - **GitHub**: [@abhishekk-y](https://github.com/abhishekk-y)
 - **Issues**: [Report Bug](https://github.com/abhishekk-y/solar_forecasting/issues)
 
