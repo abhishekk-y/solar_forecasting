@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="hero-section">
+    <i class="fas fa-sun" style="font-size: 4rem; margin-bottom: 20px;"></i>
+    <h1>☀️ Solar Power Generation Forecasting</h1>
+    <p><strong>Hybrid CNN-LSTM Deep Learning Model</strong></p>
+    <div class="subtitle">
+        Short-term solar power prediction for India using advanced neural networks
+    </div>
+</div>
+
+<!-- Model Summary -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-robot"></i> Model Information
+            </div>
+            <div class="card-body">
+                <p><strong>Model Type:</strong> Hybrid CNN-LSTM</p>
+                <p><strong>Input:</strong> 24-hour historical features</p>
+                <p><strong>Output:</strong> Next hour AC power</p>
+                <p><strong>Architecture:</strong></p>
+                <ul style="font-size: 0.9rem;">
+                    <li>Conv1D layers for spatial feature extraction</li>
+                    <li>LSTM layers for temporal patterns</li>
+                    <li>Dense layers for prediction</li>
+                    <li>Batch normalization & dropout for robustness</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-database"></i> Data Pipeline
+            </div>
+            <div class="card-body">
+                <p><strong>Data Sources:</strong></p>
+                <ul style="font-size: 0.9rem;">
+                    <li>Kaggle Solar Plant Generation Data</li>
+                    <li>Kaggle Weather Sensor Data</li>
+                    <li>NASA POWER Weather Dataset (optional)</li>
+                </ul>
+                <p style="margin-top: 15px;"><strong>Processing Steps:</strong></p>
+                <ul style="font-size: 0.9rem;">
+                    <li>Data cleaning & normalization</li>
+                    <li>Feature engineering & lag features</li>
+                    <li>Time series windowing (24-hour lookback)</li>
+                    <li>Train/Val/Test split (70/15/15)</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Features Grid -->
+<h3 class="mb-4" style="color: white; font-weight: bold;">✨ Key Features</h3>
+<div class="row mb-5">
+    <div class="col-md-3">
+        <div class="feature-box">
+            <i class="fas fa-chart-line"></i>
+            <h5>Accurate Forecasting</h5>
+            <p>High-accuracy predictions using state-of-the-art deep learning</p>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="feature-box">
+            <i class="fas fa-cogs"></i>
+            <h5>End-to-End Pipeline</h5>
+            <p>Fully automated workflow from data to predictions</p>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="feature-box">
+            <i class="fas fa-chart-bar"></i>
+            <h5>Detailed Analytics</h5>
+            <p>Comprehensive evaluation metrics and visualizations</p>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="feature-box">
+            <i class="fas fa-download"></i>
+            <h5>Export Results</h5>
+            <p>Download model, scaler, predictions, and plots</p>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Stats -->
+<h3 class="mb-4" style="color: white; font-weight: bold;">📊 Quick Stats</h3>
+<div class="stats-grid" id="stats-container">
+    <div class="stat-item">
+        <h6>Total Predictions</h6>
+        <div class="value">-</div>
+    </div>
+    <div class="stat-item">
+        <h6>Mean Absolute Error</h6>
+        <div class="value">-</div>
+    </div>
+    <div class="stat-item">
+        <h6>RMSE</h6>
+        <div class="value">-</div>
+    </div>
+    <div class="stat-item">
+        <h6>Max Error</h6>
+        <div class="value">-</div>
+    </div>
+</div>
+
+<!-- Action Buttons -->
+<div class="row mb-5">
+    <div class="col-md-12 text-center">
+        <a href="/dashboard" class="btn btn-primary btn-lg me-3 mb-2">
+            <i class="fas fa-chart-line"></i> View Dashboard
+        </a>
+        <a href="/download/results" class="btn btn-primary btn-lg me-3 mb-2">
+            <i class="fas fa-download"></i> Download Results
+        </a>
+        <a href="https://github.com" class="btn btn-primary btn-lg mb-2">
+            <i class="fas fa-code"></i> Source Code
+        </a>
+    </div>
+</div>
+
+<!-- Project Structure -->
+<div class="card mb-5">
+    <div class="card-header">
+        <i class="fas fa-folder-tree"></i> Project Structure
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <h6>Python Modules:</h6>
+                <code style="display: block; background: #f5f5f5; padding: 10px; border-radius: 5px; font-size: 0.85rem;">
+data_loader.py - Data loading<br/>
+preprocess.py - Preprocessing<br/>
+feature_engineering.py - Feature creation<br/>
+dataset.py - Dataset creation<br/>
+model.py - Model architecture<br/>
+train.py - Training pipeline<br/>
+evaluate.py - Evaluation<br/>
+                </code>
+            </div>
+            <div class="col-md-6">
+                <h6>Output Files:</h6>
+                <code style="display: block; background: #f5f5f5; padding: 10px; border-radius: 5px; font-size: 0.85rem;">
+models/solar_forecasting_model.h5<br/>
+models/scaler.pkl<br/>
+plots/prediction_results.csv<br/>
+plots/*.png (6+ visualizations)<br/>
+                </code>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Info Alert -->
+<div class="alert alert-info" role="alert">
+    <i class="fas fa-info-circle"></i> <strong>Getting Started:</strong> 
+    Run <code>python main.py</code> to execute the full pipeline. Then visit the <a href="/dashboard" style="color: white; text-decoration: underline;">Dashboard</a> to view interactive visualizations.
+</div>
+
+<script>
+// Load statistics
+$.ajax({
+    url: '/api/predictions',
+    method: 'GET',
+    success: function(data) {
+        if (data.statistics) {
+            const stats = data.statistics;
+            const containers = $('#stats-container').find('.stat-item');
+            
+            $(containers[0]).find('.value').text(stats.total_predictions);
+            $(containers[1]).find('.value').text(stats.mae.toFixed(4));
+            $(containers[2]).find('.value').text(stats.rmse.toFixed(4));
+            $(containers[3]).find('.value').text(stats.max_error.toFixed(4));
+        }
+    },
+    error: function() {
+        $('#stats-container').html('<p style="color: white;">Data not available yet. Run python main.py to generate results.</p>');
+    }
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,393 @@
+{% extends "base.html" %}
+
+{% block extra_css %}
+<style>
+    .dashboard-title {
+        color: white;
+        font-size: 2rem;
+        font-weight: bold;
+        margin-bottom: 30px;
+        text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    }
+    
+    .tabs-container {
+        background: white;
+        border-radius: 15px;
+        box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        overflow: hidden;
+    }
+    
+    .nav-tabs {
+        border-bottom: 3px solid #667eea;
+    }
+    
+    .nav-tabs .nav-link {
+        color: #666;
+        border: none;
+        border-bottom: 3px solid transparent;
+        margin-right: 5px;
+        font-weight: 500;
+        transition: all 0.3s;
+    }
+    
+    .nav-tabs .nav-link:hover {
+        color: #667eea;
+    }
+    
+    .nav-tabs .nav-link.active {
+        background: white;
+        color: #667eea;
+        border-color: #667eea !important;
+    }
+    
+    .tab-content {
+        padding: 30px;
+    }
+    
+    .plot-section {
+        margin-bottom: 40px;
+    }
+    
+    .plot-section .plot-title {
+        font-size: 1.3rem;
+        font-weight: 600;
+        color: #2c3e50;
+        margin-bottom: 20px;
+        border-bottom: 2px solid #667eea;
+        padding-bottom: 10px;
+    }
+    
+    .plot-image {
+        max-width: 100%;
+        border-radius: 8px;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+    }
+    
+    .loading-spinner {
+        text-align: center;
+        padding: 50px;
+    }
+    
+    .loading-spinner i {
+        font-size: 3rem;
+        color: #667eea;
+        animation: spin 2s linear infinite;
+    }
+    
+    .metrics-table {
+        margin-top: 20px;
+    }
+    
+    .metrics-table table {
+        background: white;
+    }
+    
+    .metrics-table th {
+        background: #f5f5f5;
+        color: #2c3e50;
+        font-weight: 600;
+        border: none;
+    }
+    
+    .metrics-table td {
+        border-color: #eee;
+    }
+    
+    .value-cell {
+        color: #667eea;
+        font-weight: 600;
+    }
+    
+    .predictions-table {
+        margin-top: 20px;
+        font-size: 0.9rem;
+    }
+    
+    .predictions-table td {
+        border-color: #eee;
+    }
+    
+    .predictions-table th {
+        background: #f5f5f5;
+        color: #2c3e50;
+        font-weight: 600;
+        border: none;
+    }
+    
+    .download-btn {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        color: white;
+        padding: 10px 25px;
+        border-radius: 8px;
+        font-weight: 600;
+        text-decoration: none;
+        display: inline-block;
+        margin: 10px 5px;
+        transition: transform 0.2s;
+    }
+    
+    .download-btn:hover {
+        transform: scale(1.05);
+        color: white;
+        text-decoration: none;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-title">
+    <i class="fas fa-chart-line"></i> Model Performance Dashboard
+</div>
+
+<!-- Tabs -->
+<div class="tabs-container">
+    <ul class="nav nav-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="visualizations-tab" data-bs-toggle="tab" data-bs-target="#visualizations" type="button">
+                <i class="fas fa-images"></i> Visualizations
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="metrics-tab" data-bs-toggle="tab" data-bs-target="#metrics" type="button">
+                <i class="fas fa-tachometer-alt"></i> Metrics
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="predictions-tab" data-bs-toggle="tab" data-bs-target="#predictions" type="button">
+                <i class="fas fa-list"></i> Predictions
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link" id="downloads-tab" data-bs-toggle="tab" data-bs-target="#downloads" type="button">
+                <i class="fas fa-download"></i> Downloads
+            </button>
+        </li>
+    </ul>
+    
+    <!-- Tab Content -->
+    <div class="tab-content">
+        
+        <!-- Visualizations Tab -->
+        <div class="tab-pane fade show active" id="visualizations">
+            <div class="loading-spinner" id="viz-loading">
+                <i class="fas fa-spinner"></i>
+                <p>Loading visualizations...</p>
+            </div>
+            <div id="plots-container"></div>
+        </div>
+        
+        <!-- Metrics Tab -->
+        <div class="tab-pane fade" id="metrics">
+            <div class="loading-spinner" id="metrics-loading">
+                <i class="fas fa-spinner"></i>
+                <p>Loading metrics...</p>
+            </div>
+            <div id="metrics-container"></div>
+        </div>
+        
+        <!-- Predictions Tab -->
+        <div class="tab-pane fade" id="predictions">
+            <div class="loading-spinner" id="pred-loading">
+                <i class="fas fa-spinner"></i>
+                <p>Loading predictions...</p>
+            </div>
+            <div id="predictions-container"></div>
+        </div>
+        
+        <!-- Downloads Tab -->
+        <div class="tab-pane fade" id="downloads">
+            <h5 class="mb-4">📥 Download Models & Results</h5>
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-body text-center">
+                            <i class="fas fa-robot" style="font-size: 2.5rem; color: #667eea; margin-bottom: 15px;"></i>
+                            <h5 class="card-title">Trained Model</h5>
+                            <p class="card-text">TensorFlow/Keras model file</p>
+                            <a href="/download/model" class="download-btn">
+                                <i class="fas fa-download"></i> Download (H5)
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-body text-center">
+                            <i class="fas fa-table" style="font-size: 2.5rem; color: #667eea; margin-bottom: 15px;"></i>
+                            <h5 class="card-title">Prediction Results</h5>
+                            <p class="card-text">CSV with all predictions</p>
+                            <a href="/download/results" class="download-btn">
+                                <i class="fas fa-download"></i> Download (CSV)
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-body text-center">
+                            <i class="fas fa-image" style="font-size: 2.5rem; color: #667eea; margin-bottom: 15px;"></i>
+                            <h5 class="card-title">All Plots</h5>
+                            <p class="card-text">Visualizations (PNG)</p>
+                            <button class="download-btn" onclick="downloadAllPlots()">
+                                <i class="fas fa-download"></i> Download (ZIP)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="alert alert-info mt-4">
+                <i class="fas fa-info-circle"></i> <strong>Note:</strong> All files are located in the project directories:
+                <code>models/</code>, <code>plots/</code>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Load visualizations
+function loadVisualizations() {
+    $.ajax({
+        url: '/api/plots',
+        method: 'GET',
+        success: function(data) {
+            $('#viz-loading').hide();
+            let html = '';
+            
+            for (let plotName in data) {
+                const plot = data[plotName];
+                html += `
+                    <div class="plot-section">
+                        <h6 class="plot-title"><i class="fas fa-chart-line"></i> ${plot.name}</h6>
+                        <img src="data:${plot.type};base64,${plot.data}" class="plot-image" alt="${plot.name}">
+                    </div>
+                `;
+            }
+            
+            if (html === '') {
+                html = '<p class="text-center text-muted">No visualizations available. Run python main.py to generate plots.</p>';
+            }
+            
+            $('#plots-container').html(html);
+        },
+        error: function() {
+            $('#viz-loading').html('<p class="text-muted">Unable to load visualizations.</p>');
+        }
+    });
+}
+
+// Load metrics
+function loadMetrics() {
+    $.ajax({
+        url: '/api/metrics',
+        method: 'GET',
+        success: function(data) {
+            $('#metrics-loading').hide();
+            let html = '<table class="table table-hover metrics-table"><tbody>';
+            
+            for (let metric in data) {
+                let value = data[metric];
+                if (typeof value === 'number') {
+                    value = value.toFixed(4);
+                }
+                html += `
+                    <tr>
+                        <td><strong>${metric.replace(/_/g, ' ')}</strong></td>
+                        <td class="value-cell">${value}</td>
+                    </tr>
+                `;
+            }
+            
+            html += '</tbody></table>';
+            $('#metrics-container').html(html);
+        },
+        error: function() {
+            $('#metrics-loading').html('<p class="text-muted">Unable to load metrics.</p>');
+        }
+    });
+}
+
+// Load predictions
+function loadPredictions() {
+    $.ajax({
+        url: '/api/predictions',
+        method: 'GET',
+        success: function(data) {
+            $('#pred-loading').hide();
+            let html = '';
+            
+            html += `
+                <div class="alert alert-success mb-4">
+                    <strong>✓ Predictions Loaded</strong><br/>
+                    Total samples: ${data.total_records} | 
+                    Mean Absolute Error: ${data.statistics.mae.toFixed(4)}
+                </div>
+            `;
+            
+            html += '<h6>Sample Predictions (First 10):</h6>';
+            html += '<table class="table table-hover predictions-table"><thead><tr>';
+            
+            if (data.samples.length > 0) {
+                for (let key in data.samples[0]) {
+                    html += `<th>${key}</th>`;
+                }
+                html += '</tr></thead><tbody>';
+                
+                for (let sample of data.samples) {
+                    html += '<tr>';
+                    for (let key in sample) {
+                        let value = sample[key];
+                        if (typeof value === 'number') {
+                            value = value.toFixed(4);
+                        }
+                        html += `<td>${value}</td>`;
+                    }
+                    html += '</tr>';
+                }
+            }
+            html += '</tbody></table>';
+            
+            $('#predictions-container').html(html);
+        },
+        error: function() {
+            $('#pred-loading').html('<p class="text-muted">Unable to load predictions.</p>');
+        }
+    });
+}
+
+// Download all plots as ZIP (placeholder)
+function downloadAllPlots() {
+    alert('To download all plots, use your file manager to navigate to the plots/ directory or run: python -m zipfile -c plots.zip plots/');
+}
+
+// Load data when tabs are opened
+$(document).on('click', '#visualizations-tab', function() {
+    if ($('#plots-container').html() === '') {
+        loadVisualizations();
+    }
+});
+
+$(document).on('click', '#metrics-tab', function() {
+    if ($('#metrics-container').html() === '') {
+        loadMetrics();
+    }
+});
+
+$(document).on('click', '#predictions-tab', function() {
+    if ($('#predictions-container').html() === '') {
+        loadPredictions();
+    }
+});
+
+// Load visualizations on page load
+$(document).ready(function() {
+    loadVisualizations();
+});
+</script>
+{% endblock %}
