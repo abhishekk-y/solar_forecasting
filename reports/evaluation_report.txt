@@ -1,0 +1,36 @@
+======================================================================
+  SOLAR FORECASTING — MODEL EVALUATION REPORT
+======================================================================
+
+Training Summary:
+  Epochs trained: 49
+  Best val loss:  0.013045
+  Final lr:       N/A
+
+Dataset Summary:
+  Train samples: 2197
+  Val samples:   465
+  Test samples:  465
+  Features:      66
+
+Validation Metrics:
+  MAE            : 0.108562
+  RMSE           : 0.161522
+  MSE            : 0.026089
+  R2             : 0.922981
+  MAPE           : 62.537444
+  NRMSE          : 7.959084
+  EVS            : 0.923316
+  MaxError       : 0.996888
+  MedianAE       : 0.063794
+
+Test Metrics:
+  MAE            : 0.120444
+  RMSE           : 0.182877
+  MSE            : 0.033444
+  R2             : 0.903693
+  MAPE           : 71.886302
+  NRMSE          : 8.817729
+  EVS            : 0.904113
+  MaxError       : 0.855887
+  MedianAE       : 0.065396

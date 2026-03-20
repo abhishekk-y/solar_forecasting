@@ -1,175 +1,69 @@
 """
-Data preprocessing module
-Handles missing values, normalization, and data cleaning
+Enhanced Preprocessing — Keep maximum data, proper cleaning
 """
 
 import pandas as pd
 import numpy as np
-from sklearn.preprocessing import MinMaxScaler
+from sklearn.preprocessing import RobustScaler
 import pickle
-from utils import print_step, get_model_path
+from utils import print_step
 
 
 def handle_missing_values(df):
-    """
-    Handle missing values using interpolation
-    
-    Args:
-        df: DataFrame with potential missing values
-        
-    Returns:
-        DataFrame with missing values handled
-    """
     print_step(1, "Handling Missing Values")
-    
-    initial_missing = df.isnull().sum().sum()
-    print(f"  Initial missing values: {initial_missing}")
-    
-    # Use both interpolation and forward fill for robustness
+    initial = df.isnull().sum().sum()
     df = df.interpolate(method='linear', limit_direction='both')
-    df = df.fillna(method='bfill').fillna(method='ffill')
-    
-    final_missing = df.isnull().sum().sum()
-    print(f"  Final missing values: {final_missing}")
-    print(f"  ✓ Missing values handled")
-    
+    df = df.bfill().ffill()
+    print(f"    {initial} → {df.isnull().sum().sum()} missing values")
     return df
 
 
 def remove_duplicates(df):
-    """
-    Remove duplicate rows
-    
-    Args:
-        df: DataFrame potentially with duplicates
-        
-    Returns:
-        DataFrame with duplicates removed
-    """
     print_step(2, "Removing Duplicates")
-    
-    initial_shape = df.shape[0]
+    initial = len(df)
     df = df[~df.index.duplicated(keep='first')]
-    final_shape = df.shape[0]
-    
-    removed = initial_shape - final_shape
-    print(f"  Duplicates removed: {removed}")
-    
+    print(f"    Removed {initial - len(df)} duplicates")
     return df
 
 
-def normalize_features(df, col_names=None):
-    """
-    Normalize numerical columns using MinMaxScaler
-    
-    Args:
-        df: DataFrame to normalize
-        col_names: List of columns to normalize (if None, normalize all numeric columns)
-        
-    Returns:
-        Normalized DataFrame, scaler object
-    """
-    print_step(3, "Normalizing Features")
-    
-    # Identify numeric columns if not specified
-    if col_names is None:
-        col_names = df.select_dtypes(include=[np.number]).columns.tolist()
-    
-    print(f"  Columns to normalize: {len(col_names)}")
-    
-    # Create scaler
-    scaler = MinMaxScaler(feature_range=(0, 1))
-    
-    # Normalize
-    df_normalized = df.copy()
-    df_normalized[col_names] = scaler.fit_transform(df[col_names])
-    
-    print(f"  ✓ Features normalized (0-1 scale)")
-    
-    return df_normalized, scaler
-
-
-def remove_night_data(df, irradiance_col='IRRADIANCE'):
-    """
-    Remove nighttime rows where irradiance is 0 or near 0
-    
-    Args:
-        df: DataFrame with irradiance data
-        irradiance_col: Column name containing irradiance values
-        
-    Returns:
-        DataFrame with night rows removed
-    """
-    print_step(4, "Removing Nighttime Data")
-    
-    initial_shape = df.shape[0]
-    
-    # Check if irradiance column exists
-    if irradiance_col not in df.columns:
-        print(f"  ⚠ Column '{irradiance_col}' not found")
-        print(f"  Available columns: {list(df.columns)}")
-        print(f"  → Keeping all data")
-        return df
-    
-    # Remove rows where irradiance is 0
-    df = df[df[irradiance_col] > 0]
-    
-    final_shape = df.shape[0]
-    removed = initial_shape - final_shape
-    
-    print(f"  Nighttime rows removed: {removed}")
-    print(f"  Remaining rows: {final_shape}")
-    
+def remove_outliers(df, columns, factor=3.0):
+    print_step(3, f"Removing Outliers (IQR, factor={factor})")
+    initial = len(df)
+    mask = pd.Series(True, index=df.index)
+    for col in columns:
+        if col in df.columns:
+            Q1, Q3 = df[col].quantile(0.25), df[col].quantile(0.75)
+            IQR = Q3 - Q1
+            mask = mask & (df[col] >= Q1 - factor*IQR) & (df[col] <= Q3 + factor*IQR)
+    df = df[mask]
+    print(f"    Removed {initial - len(df)} outliers, remaining: {len(df)}")
     return df
 
 
-def preprocess_pipeline(df, scaler_path=None):
+def preprocess_pipeline(df, remove_night=False):
     """
-    Complete preprocessing pipeline
-    
-    Args:
-        df: Raw DataFrame
-        scaler_path: Path to save scaler object
-        
-    Returns:
-        Preprocessed DataFrame, scaler object
+    Preprocessing — keeps ALL data for maximum training samples.
+    Night data kept since irradiation=0 is a valid signal.
     """
-    print("\n" + "="*60)
+    print("\n" + "=" * 70)
     print("  STEP 2: DATA PREPROCESSING")
-    print("="*60)
+    print("=" * 70)
     
-    # Handle missing values
+    print(f"\n  Input: {df.shape}")
+    
     df = handle_missing_values(df)
-    
-    # Remove duplicates
     df = remove_duplicates(df)
     
-    # Drop NaN rows before normalization
-    print_step(3, "Dropping NaN rows")
-    initial_rows = len(df)
+    # Only remove extreme outliers
+    power_cols = [c for c in ['AC_POWER', 'DC_POWER'] if c in df.columns]
+    if power_cols:
+        df = remove_outliers(df, power_cols, factor=4.0)
+    
+    # Drop remaining NaN
+    print_step(4, "Final cleanup")
+    initial = len(df)
     df = df.dropna()
-    final_rows = len(df)
-    print(f"  Rows with NaN dropped: {initial_rows - final_rows}")
-    print(f"  Remaining rows: {final_rows}")
+    print(f"    Dropped {initial - len(df)} NaN rows")
     
-    if final_rows < 100:
-        print("  ⚠ Warning: Very few rows remaining. Keeping all data and filling NaNs.")
-        # Use original data with better filling strategy
-        
-    # Normalize features
-    numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
-    if len(df) > 0:
-        df, scaler = normalize_features(df, numeric_cols)
-    else:
-        print("  Error: No data remaining after preprocessing")
-        return None, None
-    
-    # Save scaler
-    if scaler_path:
-        pickle.dump(scaler, open(scaler_path, 'wb'))
-        print(f"  ✓ Scaler saved to {scaler_path}")
-    
-    print(f"\n✓ Preprocessing complete")
-    print(f"  Final shape: {df.shape}")
-    
-    return df, scaler
+    print(f"\n  ✓ Preprocessing complete: {df.shape}")
+    return df

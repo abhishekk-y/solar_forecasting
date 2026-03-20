@@ -1,6 +1,7 @@
 """
-Feature engineering module
-Creates lag features, rolling means, and derived features
+Enhanced Feature Engineering — Maximum Feature Set
+Creates 50+ features from weather, power, and temporal data
+ALL rolling features use shift(1) to prevent leaking current values
 """
 
 import pandas as pd
@@ -8,128 +9,176 @@ import numpy as np
 from utils import print_step
 
 
-def create_lag_features(df, target_col='AC_POWER', lag_hours=1):
-    """
-    Create lag features (previous hour's values)
-    
-    Args:
-        df: DataFrame with target column
-        target_col: Column name to create lags for
-        lag_hours: Number of hours to lag
-        
-    Returns:
-        DataFrame with lag features
-    """
-    print_step(1, "Creating Lag Features")
-    
+def create_lag_features(df, target_col='AC_POWER', max_lag=6):
+    """Lag features for target and key sensor readings"""
+    print_step(1, f"Creating Lag Features")
     df = df.copy()
     
-    for i in range(1, lag_hours + 1):
-        df[f'{target_col}_LAG_{i}H'] = df[target_col].shift(i)
+    # Target lags
+    for lag in [1, 2, 3, 4, 6]:
+        if lag <= max_lag:
+            df[f'{target_col}_LAG_{lag}'] = df[target_col].shift(lag)
     
-    print(f"  ✓ Created {lag_hours} lag features for {target_col}")
-    print(f"  Features: {[col for col in df.columns if 'LAG' in col]}")
+    # DC_POWER lags
+    if 'DC_POWER' in df.columns:
+        for lag in [1, 2, 3]:
+            df[f'DC_POWER_LAG_{lag}'] = df['DC_POWER'].shift(lag)
     
+    # IRRADIATION lags
+    if 'IRRADIATION' in df.columns:
+        for lag in [1, 2, 3]:
+            df[f'IRRADIATION_LAG_{lag}'] = df['IRRADIATION'].shift(lag)
+    
+    # Temperature lags
+    if 'MODULE_TEMPERATURE' in df.columns:
+        df['MODULE_TEMP_LAG_1'] = df['MODULE_TEMPERATURE'].shift(1)
+    
+    lag_cols = [c for c in df.columns if 'LAG' in c]
+    print(f"    ✓ Created {len(lag_cols)} lag features")
     return df
 
 
-def create_rolling_features(df, target_col='AC_POWER', window=3):
-    """
-    Create rolling mean features
-    
-    Args:
-        df: DataFrame with target column
-        target_col: Column name to create rolling features for
-        window: Rolling window size (hours)
-        
-    Returns:
-        DataFrame with rolling features
-    """
-    print_step(2, "Creating Rolling Features")
-    
+def create_rolling_features(df, target_col='AC_POWER'):
+    """Rolling statistics — ALL shift-protected"""
+    print_step(2, "Creating Rolling Features (leak-safe)")
     df = df.copy()
     
-    df[f'{target_col}_ROLLING_MEAN_{window}H'] = df[target_col].rolling(
-        window=window, 
-        min_periods=1
-    ).mean()
+    shifted = df[target_col].shift(1)
     
-    df[f'{target_col}_ROLLING_STD_{window}H'] = df[target_col].rolling(
-        window=window, 
-        min_periods=1
-    ).std()
+    for w in [3, 6, 12]:
+        df[f'{target_col}_RMEAN_{w}'] = shifted.rolling(w, min_periods=1).mean()
+        df[f'{target_col}_RSTD_{w}'] = shifted.rolling(w, min_periods=1).std().fillna(0)
+        df[f'{target_col}_RMAX_{w}'] = shifted.rolling(w, min_periods=1).max()
+        df[f'{target_col}_RMIN_{w}'] = shifted.rolling(w, min_periods=1).min()
     
-    print(f"  ✓ Created rolling mean and std (window={window}h)")
-    print(f"  Features added: 2")
+    # IRRADIATION rolling
+    if 'IRRADIATION' in df.columns:
+        shifted_irr = df['IRRADIATION'].shift(1)
+        for w in [3, 6]:
+            df[f'IRRADIATION_RMEAN_{w}'] = shifted_irr.rolling(w, min_periods=1).mean()
+            df[f'IRRADIATION_RSTD_{w}'] = shifted_irr.rolling(w, min_periods=1).std().fillna(0)
     
+    # DC_POWER rolling
+    if 'DC_POWER' in df.columns:
+        shifted_dc = df['DC_POWER'].shift(1)
+        for w in [3, 6]:
+            df[f'DC_POWER_RMEAN_{w}'] = shifted_dc.rolling(w, min_periods=1).mean()
+    
+    rolling_cols = [c for c in df.columns if any(x in c for x in ['RMEAN', 'RSTD', 'RMAX', 'RMIN'])]
+    print(f"    ✓ Created {len(rolling_cols)} rolling features (shift-protected)")
     return df
 
 
-def create_time_based_features(df):
-    """
-    Create time-based features from datetime index
-    
-    Args:
-        df: DataFrame with datetime index
-        
-    Returns:
-        DataFrame with time-based features
-    """
-    print_step(3, "Creating Time-Based Features")
-    
+def create_time_features(df):
+    """Cyclical time features"""
+    print_step(3, "Creating Time Features")
     df = df.copy()
     
-    # Extract time features
     df['HOUR'] = df.index.hour
+    df['MINUTE'] = df.index.minute
     df['DAY_OF_WEEK'] = df.index.dayofweek
     df['MONTH'] = df.index.month
     df['DAY_OF_YEAR'] = df.index.dayofyear
     
-    # Create cyclical features for hour (sine/cosine transformation)
+    # Cyclical encoding
     df['HOUR_SIN'] = np.sin(2 * np.pi * df['HOUR'] / 24)
     df['HOUR_COS'] = np.cos(2 * np.pi * df['HOUR'] / 24)
-    
-    # Cyclical features for month
+    minutes_total = df['HOUR'] * 60 + df['MINUTE']
+    df['TIME_SIN'] = np.sin(2 * np.pi * minutes_total / 1440)
+    df['TIME_COS'] = np.cos(2 * np.pi * minutes_total / 1440)
+    df['DOW_SIN'] = np.sin(2 * np.pi * df['DAY_OF_WEEK'] / 7)
+    df['DOW_COS'] = np.cos(2 * np.pi * df['DAY_OF_WEEK'] / 7)
     df['MONTH_SIN'] = np.sin(2 * np.pi * df['MONTH'] / 12)
     df['MONTH_COS'] = np.cos(2 * np.pi * df['MONTH'] / 12)
+    df['DOY_SIN'] = np.sin(2 * np.pi * df['DAY_OF_YEAR'] / 365)
+    df['DOY_COS'] = np.cos(2 * np.pi * df['DAY_OF_YEAR'] / 365)
     
-    print(f"  ✓ Created time-based features")
-    print(f"  Features added: 8 (HOUR, DAY_OF_WEEK, MONTH, DAY_OF_YEAR, HOUR_SIN, HOUR_COS, MONTH_SIN, MONTH_COS)")
+    # Solar proxy
+    df['SOLAR_PROXY'] = np.maximum(0, 1 - ((df['HOUR'] + df['MINUTE']/60 - 12) / 6) ** 2)
+    df['IS_PEAK'] = ((df['HOUR'] >= 9) & (df['HOUR'] <= 15)).astype(int)
     
+    print(f"    ✓ Created time features")
+    return df
+
+
+def create_interaction_features(df):
+    """Physics-informed interaction features"""
+    print_step(4, "Creating Interaction Features")
+    df = df.copy()
+    n = 0
+    
+    # Inverter efficiency: AC/DC ratio
+    if 'DC_POWER' in df.columns and 'AC_POWER' in df.columns:
+        dc_safe = df['DC_POWER'].replace(0, np.nan)
+        df['INVERTER_EFF'] = (df['AC_POWER'] / dc_safe).fillna(0)
+        n += 1
+    
+    # Temperature differential (heat gain by module)
+    if 'MODULE_TEMPERATURE' in df.columns and 'AMBIENT_TEMPERATURE' in df.columns:
+        df['TEMP_DIFF'] = df['MODULE_TEMPERATURE'] - df['AMBIENT_TEMPERATURE']
+        n += 1
+        
+        # Temperature × Irradiation (heat loading under sun)  
+        if 'IRRADIATION' in df.columns:
+            df['TEMP_IRR'] = df['AMBIENT_TEMPERATURE'] * df['IRRADIATION']
+            df['MODULE_IRR'] = df['MODULE_TEMPERATURE'] * df['IRRADIATION']
+            n += 2
+    
+    # Irradiation non-linear effects
+    if 'IRRADIATION' in df.columns:
+        df['IRR_SQ'] = df['IRRADIATION'] ** 2
+        df['IRR_SQRT'] = np.sqrt(df['IRRADIATION'])
+        n += 2
+    
+    # Power change rate
+    if 'AC_POWER' in df.columns:
+        df['POWER_CHANGE'] = df['AC_POWER'].diff().fillna(0)
+        df['POWER_CHANGE_ABS'] = df['POWER_CHANGE'].abs()
+        n += 2
+    
+    # Yield change
+    if 'DAILY_YIELD' in df.columns:
+        df['YIELD_CHANGE'] = df['DAILY_YIELD'].diff().fillna(0)
+        n += 1
+    
+    # DC power change
+    if 'DC_POWER' in df.columns:
+        df['DC_CHANGE'] = df['DC_POWER'].diff().fillna(0)
+        n += 1
+    
+    print(f"    ✓ Created {n} interaction features")
+    return df
+
+
+def create_diff_features(df, target_col='AC_POWER'):
+    """Differencing for stationarity"""
+    print_step(5, "Creating Differencing Features")
+    df = df.copy()
+    df[f'{target_col}_DIFF_1'] = df[target_col].diff().fillna(0)
+    df[f'{target_col}_DIFF_2'] = df[f'{target_col}_DIFF_1'].diff().fillna(0)
+    print(f"    ✓ Created differencing features")
     return df
 
 
 def feature_engineering_pipeline(df, target_col='AC_POWER'):
-    """
-    Complete feature engineering pipeline
-    
-    Args:
-        df: Preprocessed DataFrame
-        target_col: Target column name
-        
-    Returns:
-        DataFrame with engineered features
-    """
-    print("\n" + "="*60)
+    """Complete feature engineering pipeline"""
+    print("\n" + "=" * 70)
     print("  STEP 3: FEATURE ENGINEERING")
-    print("="*60)
+    print("=" * 70)
     
-    # Create lag features
-    df = create_lag_features(df, target_col=target_col, lag_hours=1)
+    initial_cols = len(df.columns)
     
-    # Create rolling features
-    df = create_rolling_features(df, target_col=target_col, window=3)
+    df = create_lag_features(df, target_col=target_col)
+    df = create_rolling_features(df, target_col=target_col)
+    df = create_time_features(df)
+    df = create_interaction_features(df)
+    df = create_diff_features(df, target_col=target_col)
     
-    # Create time-based features
-    df = create_time_based_features(df)
-    
-    # Drop NaN rows created by lag and rolling features
-    initial_shape = df.shape[0]
+    initial_rows = df.shape[0]
     df = df.dropna()
-    final_shape = df.shape[0]
     
-    print(f"\n  Rows with NaN dropped: {initial_shape - final_shape}")
-    print(f"  Final shape: {df.shape}")
-    print(f"\n✓ Feature engineering complete")
+    print(f"\n  Features: {initial_cols} → {len(df.columns)} (+{len(df.columns)-initial_cols})")
+    print(f"  Rows: {initial_rows} → {len(df)} (dropped {initial_rows-len(df)} from lags)")
+    print(f"  ✓ Feature engineering complete")
     
     return df
